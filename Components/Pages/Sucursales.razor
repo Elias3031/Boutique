@@ -1,0 +1,184 @@
+@page "/sucursales"
+@inject AppDbContext DbContext
+
+<PageTitle>Directorio de Sucursales</PageTitle>
+
+<article id="sucursales" class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Directorio de Sucursales</h4>
+        <button type="button" class="btn btn-dark btn-sm text-warning fw-semibold" @onclick="() => AbrirModal(0)">
+            + Agendar Atención Personalizada
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeCita))
+    {
+        <div class="alert @(esError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+            @mensajeCita
+            <button type="button" class="btn-close" @onclick="() => mensajeCita = null"></button>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle bg-white" style="border:1px solid black;">
+            <thead class="table-dark text-warning">
+                <tr>
+                    <th>Sucursal</th>
+                    <th>Ciudad</th>
+                    <th>Horario</th>
+                    <th class="text-center">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (listaSucursales == null)
+                {
+                    <tr><td colspan="4" class="text-center">Cargando sucursales...</td></tr>
+                }
+                else if (!listaSucursales.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted">No hay sucursales registradas.</td></tr>
+                }
+                else
+                {
+                    @foreach (var suc in listaSucursales)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@suc.NombreSucursal</td>
+                            <td>@suc.Ciudad</td>
+                            <td>@suc.Horario</td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-outline-dark btn-sm" @onclick="() => AbrirModal(suc.IdSucursal)">
+                                    Agendar aquí
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</article>
+
+@if (mostrarModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content border-warning">
+                <div class="modal-header bg-dark text-warning">
+                    <h5 class="modal-title fw-bold">Agendar Atención Personalizada</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CerrarModal"></button>
+                </div>
+                <EditForm Model="nuevaCita" OnValidSubmit="GuardarCitaAsync">
+                    <div class="modal-body">
+                        <p class="small text-muted">Ingresa el correo con el que te registraste en el Club Elegance para vincular tu cita.</p>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Correo Electrónico del Cliente:</label>
+                            <InputText @bind-Value="correoClienteCita" type="email" class="form-control" placeholder="ejemplo@correo.com" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Sucursal:</label>
+                            <InputSelect @bind-Value="nuevaCita.IdSucursal" class="form-select" required>
+                                <option value="0">-- Selecciona una sucursal --</option>
+                                @if (listaSucursales != null)
+                                {
+                                    @foreach (var suc in listaSucursales)
+                                    {
+                                        <option value="@suc.IdSucursal">@suc.NombreSucursal (@suc.Ciudad)</option>
+                                    }
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Fecha y Hora deseada:</label>
+                            <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="nuevaCita.FechaHora" class="form-control" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                        <button type="submit" class="btn btn-dark text-warning fw-bold">Confirmar Cita</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Sucursal>? listaSucursales;
+    private CitaAsesoria nuevaCita = new() { FechaHora = DateTime.Now.AddDays(1) };
+    private string correoClienteCita = string.Empty;
+    private string? mensajeCita;
+    private bool esError = false;
+    private bool mostrarModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listaSucursales = await DbContext.Sucursales.ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            esError = true;
+            mensajeCita = $"Error al cargar sucursales: {ex.Message}";
+            listaSucursales = new();
+        }
+    }
+
+    private void AbrirModal(int idSucursal)
+    {
+        nuevaCita = new CitaAsesoria
+        {
+            IdSucursal = idSucursal,
+            FechaHora = DateTime.Now.AddDays(1)
+        };
+        mostrarModal = true;
+    }
+
+    private void CerrarModal() => mostrarModal = false;
+
+    private async Task GuardarCitaAsync()
+    {
+        try
+        {
+            if (nuevaCita.IdSucursal == 0)
+            {
+                esError = true;
+                mensajeCita = "Por favor selecciona una sucursal.";
+                return;
+            }
+
+            var correoBuscado = correoClienteCita.Trim();
+            var cliente = await DbContext.Clientes
+                .FirstOrDefaultAsync(c => c.CorreoElectronico == correoBuscado);
+
+            if (cliente == null)
+            {
+                esError = true;
+                mensajeCita = "Error: El correo no está registrado en el Club Elegance.";
+                mostrarModal = false;
+                return;
+            }
+
+            nuevaCita.IdCliente = cliente.IdCliente;
+            nuevaCita.Estado = "Pendiente";
+
+            DbContext.CitasAsesoria.Add(nuevaCita);
+            await DbContext.SaveChangesAsync();
+
+            esError = false;
+            mensajeCita = $"¡Cita agendada con éxito para {cliente.NombreCompleto}!";
+            correoClienteCita = string.Empty;
+            mostrarModal = false;
+        }
+        catch (Exception ex)
+        {
+            esError = true;
+            mensajeCita = $"Error al agendar la cita: {ex.Message}";
+            mostrarModal = false;
+        }
+    }
+}

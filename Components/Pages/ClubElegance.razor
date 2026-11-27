@@ -1,0 +1,165 @@
+@page "/club-elegance"
+@inject AppDbContext DbContext
+@inject IJSRuntime JS
+
+<PageTitle>Club Elegance — Registro de Clientes</PageTitle>
+
+<div class="mx-auto" style="max-width: 620px;">
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-warning">
+            <h4 class="mb-0 fw-bold">Club Elegance</h4>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">Completa tu registro para recibir novedades exclusivas de Boutique Elegance.</p>
+
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="alert alert-danger" role="alert">@ErrorMessage</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+            {
+                <div class="alert alert-success" role="alert">@SuccessMessage</div>
+            }
+
+            <EditForm Model="@NuevoCliente" OnValidSubmit="@OnPost" FormName="ClubEleganceForm">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="NombreCompleto">Nombre completo *</label>
+                    <InputText id="NombreCompleto" class="form-control" @bind-Value="NuevoCliente.NombreCompleto" maxlength="100" placeholder="Ej. Sofía Ramírez" />
+                    <ValidationMessage For="@(() => NuevoCliente.NombreCompleto)" class="text-danger small" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="CorreoElectronico">Correo electrónico *</label>
+                    <InputText id="CorreoElectronico" type="email" class="form-control" @bind-Value="NuevoCliente.CorreoElectronico" maxlength="100" placeholder="sofia@ejemplo.com" />
+                    <ValidationMessage For="@(() => NuevoCliente.CorreoElectronico)" class="text-danger small" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="Telefono">Teléfono</label>
+                    <InputText id="Telefono" class="form-control" @bind-Value="NuevoCliente.Telefono" maxlength="20" placeholder="Ej. 312 123 4567" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold d-block">Categoría de interés</label>
+                    <div class="border rounded p-3 bg-light">
+                        @if (Categorias.Count == 0)
+                        {
+                            <span class="text-muted small">Cargando o sin categorías disponibles...</span>
+                        }
+                        else
+                        {
+                            <InputRadioGroup @bind-Value="NuevoCliente.IdCategoriaInteres" Name="IdCategoriaInteres">
+                                @foreach (var cat in Categorias)
+                                {
+                                    <div class="form-check mb-2">
+                                        <InputRadio class="form-check-input" id="@($"cat_{cat.IdCategoria}")" Value="@((int?)cat.IdCategoria)" />
+                                        <label class="form-check-label" for="@($"cat_{cat.IdCategoria}")">
+                                            <strong>@cat.Nombre</strong>
+                                            @if (!string.IsNullOrWhiteSpace(cat.Descripcion))
+                                            {
+                                                <span class="d-block text-muted small">@cat.Descripcion</span>
+                                            }
+                                        </label>
+                                    </div>
+                                }
+                            </InputRadioGroup>
+                        }
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold d-block">Preferencias de notificación</label>
+                    <div class="border rounded p-3 bg-light">
+                        <div class="form-check mb-2">
+                            <InputCheckbox id="NotifCorreo" class="form-check-input" @bind-Value="NuevoCliente.NotifCorreo" />
+                            <label class="form-check-label" for="NotifCorreo">Recibir notificaciones por correo electrónico</label>
+                        </div>
+                        <div class="form-check">
+                            <InputCheckbox id="NotifWhatsApp" class="form-check-input" @bind-Value="NuevoCliente.NotifWhatsApp" />
+                            <label class="form-check-label" for="NotifWhatsApp">Recibir notificaciones por WhatsApp</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="Comentarios">Comentarios o preferencias</label>
+                    <InputTextArea id="Comentarios" class="form-control" rows="3" @bind-Value="NuevoCliente.Comentarios" maxlength="500" placeholder="Cuéntanos qué estilos o tallas prefieres..." />
+                </div>
+
+                <button type="submit" class="btn btn-dark text-warning fw-bold w-100" disabled="@IsSubmitting">
+                    @(IsSubmitting ? "Guardando..." : "Registrarme en Club Elegance")
+                </button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private Cliente NuevoCliente { get; set; } = new();
+    private List<Categoria> Categorias { get; set; } = new();
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+    private bool IsSubmitting { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Categorias = await DbContext.Categorias
+                .OrderBy(c => c.IdCategoria)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Error al cargar categorías: {ex.Message}";
+        }
+    }
+
+    private async Task OnPost()
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+        IsSubmitting = true;
+
+        try
+        {
+            NuevoCliente.NombreCompleto = NuevoCliente.NombreCompleto.Trim();
+            NuevoCliente.CorreoElectronico = NuevoCliente.CorreoElectronico.Trim();
+            NuevoCliente.Telefono = string.IsNullOrWhiteSpace(NuevoCliente.Telefono) ? null : NuevoCliente.Telefono.Trim();
+            NuevoCliente.Comentarios = string.IsNullOrWhiteSpace(NuevoCliente.Comentarios) ? null : NuevoCliente.Comentarios.Trim();
+            NuevoCliente.FechaRegistro = DateTime.Now;
+
+            var existeCorreo = await DbContext.Clientes
+                .AnyAsync(c => c.CorreoElectronico == NuevoCliente.CorreoElectronico);
+
+            if (existeCorreo)
+            {
+                ErrorMessage = "Ese correo electrónico ya está registrado en Club Elegance.";
+                return;
+            }
+
+            DbContext.Clientes.Add(NuevoCliente);
+            await DbContext.SaveChangesAsync();
+
+            SuccessMessage = $"¡Registro completado con éxito! Bienvenido(a) a Club Elegance, {NuevoCliente.NombreCompleto}.";
+            await JS.InvokeVoidAsync("alert", SuccessMessage);
+
+            NuevoCliente = new Cliente();
+        }
+        catch (DbUpdateException)
+        {
+            ErrorMessage = "No se pudo guardar: verifica que el correo no esté duplicado.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Ocurrió un error al guardar: {ex.Message}";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+}

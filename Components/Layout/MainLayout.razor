@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<nav class="navbar navbar-expand navbar-dark bg-dark shadow-sm">
+    <div class="container">
+        <a class="navbar-brand text-warning fw-bold" href="/">Boutique Elegance</a>
+        <div class="navbar-nav ms-auto gap-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Catálogo</NavLink>
+            <NavLink class="nav-link" href="club-elegance">Club Elegance</NavLink>
+            <NavLink class="nav-link" href="sucursales">Sucursales</NavLink>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    @Body
+</main>
